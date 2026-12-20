@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maharashtra 3D — whole state in 3D</title>
+<meta name="description" content="Interactive 3D map of Maharashtra: terrain, rivers, corridors and estimated city building clusters. Approximate boundary - schematic rivers and roads - estimated blocks.">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#0e1a24;color:#eef4f8;display:flex;flex-direction:column;overflow:hidden}
+  #topbar{display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(10,22,33,.92);backdrop-filter:blur(8px);z-index:20;flex-wrap:wrap}
+  .brand{display:flex;flex-direction:column;line-height:1.15;margin-right:4px}
+  .brand b{font-size:17px;letter-spacing:.2px}
+  .brand span{font-size:11px;color:#9fc3d8}
+  #searchForm{display:flex;flex:1 1 220px;max-width:420px}
+  #searchInput{flex:1;padding:9px 12px;border-radius:10px;border:1px solid #2b4a5f;background:#12293c;color:#eef4f8;font-size:15px;outline:none}
+  #searchInput:focus{border-color:#ffb454}
+  #searchForm button{margin-left:8px;padding:9px 14px;border-radius:10px;border:0;background:#ffb454;color:#23160a;font-weight:700;cursor:pointer;font-size:14px}
+  .modes{display:flex;background:#12293c;border:1px solid #2b4a5f;border-radius:10px;padding:3px;gap:2px}
+  .modes button{border:0;background:transparent;color:#bcd7e6;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600}
+  .modes button[aria-pressed="true"]{background:#ffb454;color:#23160a}
+  #wholeBtn{padding:9px 14px;border-radius:10px;border:1px solid #2b4a5f;background:#16344a;color:#eef4f8;cursor:pointer;font-size:14px;font-weight:600}
+  #wholeBtn:hover{background:#1d435f}
+  #main{flex:1;display:flex;min-height:0;position:relative}
+  #panel{width:318px;flex:0 0 318px;background:rgba(13,27,39,.96);border-right:1px solid #1e3a4f;padding:14px;overflow-y:auto;z-index:15}
+  #cityCard{background:#142f44;border:1px solid #24506e;border-radius:14px;padding:14px;margin-bottom:14px}
+  #cityName{margin:0 0 4px;font-size:20px}
+  #cityMeta{margin:0 0 8px;font-size:12px;color:#9fc3d8}
+  #cityBlurb{margin:0 0 12px;font-size:13.5px;line-height:1.45;color:#dcebf3}
+  #favBtn{padding:8px 12px;border-radius:9px;border:1px solid #ffb454;background:transparent;color:#ffb454;cursor:pointer;font-weight:700;font-size:13px}
+  #favBtn[aria-pressed="true"]{background:#ffb454;color:#23160a}
+  #panel h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#8fb4c9;margin:16px 0 8px}
+  .layers{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .layers button{padding:10px 8px;border-radius:10px;border:1px solid #2b4a5f;background:#12293c;color:#bcd7e6;cursor:pointer;font-size:13px;font-weight:600}
+  .layers button[aria-pressed="true"]{background:#1d4e6e;color:#fff;border-color:#3f7ea6}
+  #chips{display:flex;flex-wrap:wrap;gap:7px}
+  #chips button{padding:7px 11px;border-radius:999px;border:1px solid #2b4a5f;background:#12293c;color:#cfe4ef;cursor:pointer;font-size:13px}
+  #chips button.on{background:#ffb454;color:#23160a;border-color:#ffb454;font-weight:700}
+  .qualifier{font-size:12px;line-height:1.5;color:#8fb4c9;margin-top:16px}
+  .credit{font-size:11px;line-height:1.5;color:#6d8ea3;margin-top:8px}
+  #mapwrap{flex:1;position:relative;min-width:0}
+  #map{position:absolute;inset:0}
+  #loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#dcebf3;color:#12303f;font-size:16px;font-weight:600;z-index:5;pointer-events:none}
+  #fallback{position:absolute;left:50%;top:18px;transform:translateX(-50%);max-width:88%;background:#fff3e0;color:#6b3a00;border:1px solid #ffb454;border-radius:12px;padding:10px 14px;font-size:14px;z-index:6;display:none}
+  .maplibregl-ctrl-attrib{font-size:10px}
+  @media (max-width:760px){
+    #panel{position:absolute;left:8px;right:8px;bottom:8px;top:auto;width:auto;flex:none;max-height:44vh;border:1px solid #24506e;border-radius:16px}
+    #chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+    #chips button{white-space:nowrap}
+    .brand span{display:none}
+  }
+</style>
+</head>
+<body>
+<header id="topbar">
+  <div class="brand"><b>Maharashtra 3D</b><span>whole state · terrain · cities</span></div>
+  <form id="searchForm" role="search">
+    <label for="searchInput" style="position:absolute;left:-9999px">Search cities</label>
+    <input id="searchInput" type="search" placeholder="Search city — Mumbai, Pune, Nagpur…" autocomplete="off">
+    <button type="submit">Fly to</button>
+  </form>
+  <div class="modes" role="group" aria-label="Time of day">
+    <button type="button" data-mode="day" aria-pressed="true">Day</button>
+    <button type="button" data-mode="dusk" aria-pressed="false">Dusk</button>
+    <button type="button" data-mode="night" aria-pressed="false">Night</button>
+  </div>
+  <button id="wholeBtn" type="button">Whole Maharashtra</button>
+</header>
+<div id="main">
+  <aside id="panel">
+    <section id="cityCard" aria-live="polite">
+      <h1 id="cityName">Maharashtra</h1>
+      <p id="cityMeta">Whole state view</p>
+      <p id="cityBlurb">Pick a city chip or search to fly there in 3D.</p>
+      <button id="favBtn" type="button" aria-pressed="false">Save city</button>
+    </section>
+    <h2>Layers</h2>
+    <div class="layers" role="group" aria-label="Map layers">
+      <button type="button" data-layer="buildings" aria-pressed="true">Buildings 3D</button>
+      <button type="button" data-layer="terrain" aria-pressed="true">Terrain</button>
+      <button type="button" data-layer="rivers" aria-pressed="true">Rivers</button>
+      <button type="button" data-layer="roads" aria-pressed="true">Roads &amp; rail</button>
+    </div>
+    <h2>Cities</h2>
+    <div id="chips" role="group" aria-label="Fly to a city"></div>
+    <p class="qualifier">Approximate boundary · schematic rivers and roads · estimated building blocks, exaggerated for state scale. Cinematic 3D state map, not photoreal or surveyed-accurate.</p>
+    <p class="credit">Basemap © OpenStreetMap contributors © CARTO. Terrain: Mapzen terrarium tiles (AWS). Map: MapLibre GL.</p>
+  </aside>
+  <div id="mapwrap">
+    <div id="map" aria-label="3D map of Maharashtra"></div>
+    <div id="loading">Loading 3D map of Maharashtra…</div>
+    <div id="fallback" role="status">The 3D map tiles are taking long to load. Check your connection and reload — the city panel still works.</div>
+  </div>
+</div>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="data.js"></script>
+<script>
+(function(){
+  "use strict";
+  var BASEMAPS = {
+    day:   ["https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png","https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png","https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png","https://d.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png"],
+    dusk:  ["https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png","https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png","https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png","https://d.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"],
+    night: ["https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png","https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png","https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png","https://d.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"]
+  };
+  var BUILDING_DAY = ["interpolate",["linear"],["get","height"],0,"#e9dfd2",55,"#cbb79f",120,"#93a9bd",200,"#5d82a9"];
+  var state = { mode:"day", buildings:true, terrain:true, rivers:true, roads:true, selected:null, mapReady:false };
+  var favorites = {};
+  try { favorites = JSON.parse(localStorage.getItem("mh3d-favs") || "{}"); } catch(e){ favorites = {}; }
+
+  var mapEl = document.getElementById("map");
+  var loadingEl = document.getElementById("loading");
+  var fallbackEl = document.getElementById("fallback");
+  var map = null;
+
+  var fallbackTimer = window.setTimeout(function(){
+    if (!state.mapReady) fallbackEl.style.display = "block";
+  }, 14000);
+
+  function tierLabel(t){ return t==="metro"?"Metro":t==="major"?"Major city":t==="regional"?"Regional city":"Town"; }
+
+  function cityFeatures(){
+    return {type:"FeatureCollection",features:MH_CITIES.map(function(c){
+      return {type:"Feature",id:c.id,geometry:{type:"Point",coordinates:[c.lng,c.lat]},properties:{id:c.id,name:c.name,selected:(state.selected===c.id)?1:0}};
+    })};
+  }
+
+  function setupLayers(){
+    map.addSource("mh-boundary",{type:"geojson",data:{type:"FeatureCollection",features:[{type:"Feature",id:"maharashtra",geometry:{type:"Polygon",coordinates:[MH_BOUNDARY]},properties:{id:"maharashtra",name:"Maharashtra"}}]}});
+    map.addLayer({id:"boundary-fill",type:"fill",source:"mh-boundary",paint:{"fill-color":"#7fb3d5","fill-opacity":0.08}});
+    map.addSource("ghats",{type:"geojson",data:mhLineFeatures(MH_GHATS)});
+    map.addLayer({id:"ghats-line",type:"line",source:"ghats",paint:{"line-color":"#6b4f2e","line-width":6,"line-opacity":0.32,"line-blur":2}});
+    map.addSource("rivers",{type:"geojson",data:mhLineFeatures(MH_RIVERS)});
+    map.addLayer({id:"rivers-line",type:"line",source:"rivers",paint:{"line-color":"#2f7fc1","line-opacity":0.9,"line-width":["interpolate",["linear"],["zoom"],5,1.4,9,3.2]}});
+    map.addSource("highways",{type:"geojson",data:mhLineFeatures(MH_HIGHWAYS)});
+    map.addLayer({id:"highways-casing",type:"line",source:"highways",paint:{"line-color":"#7a5a1f","line-opacity":0.55,"line-width":4.5}});
+    map.addLayer({id:"highways-line",type:"line",source:"highways",paint:{"line-color":"#f2a541","line-opacity":0.95,"line-width":2.6}});
+    map.addSource("railways",{type:"geojson",data:mhLineFeatures(MH_RAILWAYS)});
+    map.addLayer({id:"railways-line",type:"line",source:"railways",paint:{"line-color":"#454b54","line-opacity":0.85,"line-width":1.6,"line-dasharray":[2,2]}});
+    map.addLayer({id:"boundary-line",type:"line",source:"mh-boundary",paint:{"line-color":"#0b3d5c","line-width":2.6,"line-opacity":0.95}});
+    map.addSource("buildings",{type:"geojson",data:mhBuildBuildings(MH_CITIES)});
+    map.addLayer({id:"buildings3d",type:"fill-extrusion",source:"buildings",paint:{"fill-extrusion-color":BUILDING_DAY,"fill-extrusion-height":["get","height"],"fill-extrusion-base":0,"fill-extrusion-opacity":0.92,"fill-extrusion-vertical-gradient":true}});
+    map.addSource("cities",{type:"geojson",data:cityFeatures()});
+    map.addLayer({id:"cities-circle",type:"circle",source:"cities",paint:{"circle-radius":["interpolate",["linear"],["zoom"],5,4.5,10,6,13,8],"circle-color":["match",["get","selected"],1,"#ffcc33","#ffffff"],"circle-stroke-color":"#12303f","circle-stroke-width":1.6}});
+    map.addLayer({id:"cities-label",type:"symbol",source:"cities",layout:{"text-field":["get","name"],"text-size":["interpolate",["linear"],["zoom"],5,11,9,12,12,14],"text-offset":[0,1.1],"text-anchor":"top","text-allow-overlap":false},paint:{"text-color":"#12303f","text-halo-color":"rgba(255,255,255,0.85)","text-halo-width":1.4}});
+    map.addLayer({id:"cities-hit",type:"circle",source:"cities",paint:{"circle-radius":16,"circle-opacity":0,"circle-stroke-opacity":0}});
+    map.on("click","cities-hit",function(e){
+      var id = e.features && e.features[0] && e.features[0].properties && e.features[0].properties.id;
+      if (id) selectCity(String(id), true);
+    });
+    map.on("mouseenter","cities-hit",function(){ map.getCanvas().style.cursor="pointer"; });
+    map.on("mouseleave","cities-hit",function(){ map.getCanvas().style.cursor=""; });
+  }
+
+  function setVisible(id,vis){
+    try{ if (map.getLayer(id)) map.setLayoutProperty(id,"visibility",vis?"visible":"none"); }catch(e){}
+  }
+  function applyState(){
+    if (!map || !state.mapReady) return;
+    setVisible("buildings3d",state.buildings);
+    setVisible("rivers-line",state.rivers);
+    setVisible("highways-line",state.roads);
+    setVisible("highways-casing",state.roads);
+    setVisible("railways-line",state.roads);
+    setVisible("ghats-line",state.terrain);
+    try{ map.setTerrain(state.terrain ? {source:"dem",exaggeration:1.35} : null); }catch(e){}
+    try{
+      var src = map.getSource("basemap");
+      if (src && src.setTiles) src.setTiles(BASEMAPS[state.mode]);
+      map.setPaintProperty("bg","background-color", state.mode==="night" ? "#0b141c" : state.mode==="dusk" ? "#e8d9c4" : "#dcebf3");
+      if (map.getLayer("buildings3d")){
+        if (state.mode==="night"){ map.setPaintProperty("buildings3d","fill-extrusion-color","#ffcf8a"); map.setPaintProperty("buildings3d","fill-extrusion-opacity",0.96); }
+        else if (state.mode==="dusk"){ map.setPaintProperty("buildings3d","fill-extrusion-color","#e8b48a"); map.setPaintProperty("buildings3d","fill-extrusion-opacity",0.94); }
+        else { map.setPaintProperty("buildings3d","fill-extrusion-color",BUILDING_DAY); map.setPaintProperty("buildings3d","fill-extrusion-opacity",0.92); }
+      }
+      if (map.getLayer("rivers-line")) map.setPaintProperty("rivers-line","line-color", state.mode==="night" ? "#7fd4ff" : "#2f7fc1");
+      if (map.getLayer("cities-label")) map.setPaintProperty("cities-label","text-halo-color", state.mode==="night" ? "rgba(0,0,0,0.7)" : "rgba(255,255,255,0.85)");
+      if (map.getLayer("cities-label")) map.setPaintProperty("cities-label","text-color", state.mode==="night" ? "#ffffff" : "#12303f");
+    }catch(e){}
+    try{ var cs = map.getSource("cities"); if (cs) cs.setData(cityFeatures()); }catch(e){}
+  }
+
+  function fitWholeState(duration){
+    if (!map) return;
+    try{ map.fitBounds([[72.45,15.35],[81.05,22.35]],{padding:24,maxZoom:7,bearing:-14,pitch:48,duration:duration||0}); }catch(e){}
+  }
+  function flyToCity(city){
+    if (!map || !state.mapReady) return;
+    var zoom = city.tier==="metro" ? 12 : city.tier==="major" ? 11.4 : 10.4;
+    try{ map.flyTo({center:[city.lng,city.lat],zoom:zoom,pitch:62,bearing:-22,duration:1600,essential:true}); }catch(e){}
+  }
+
+  var chipsEl = document.getElementById("chips");
+  var nameEl = document.getElementById("cityName");
+  var metaEl = document.getElementById("cityMeta");
+  var blurbEl = document.getElementById("cityBlurb");
+  var favBtn = document.getElementById("favBtn");
+
+  function renderChips(filter){
+    chipsEl.innerHTML = "";
+    var q = (filter||"").trim().toLowerCase();
+    MH_CITIES.forEach(function(c){
+      if (q && c.name.toLowerCase().indexOf(q)<0 && c.region.toLowerCase().indexOf(q)<0) return;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = (favorites[c.id] ? "★ " : "") + c.name;
+      if (state.selected===c.id) b.className = "on";
+      b.addEventListener("click",function(){ selectCity(c.id,true); });
+      chipsEl.appendChild(b);
+    });
+    if (!chipsEl.children.length) chipsEl.innerHTML = '<span style="color:#8fb4c9;font-size:13px">No city matches.</span>';
+  }
+  function selectCity(id,fly){
+    var city = null;
+    MH_CITIES.forEach(function(c){ if (c.id===id) city=c; });
+    if (!city) return;
+    state.selected = id;
+    nameEl.textContent = city.name;
+    metaEl.textContent = city.region + " · " + tierLabel(city.tier) + " · elev. ≈" + city.elev + " m";
+    blurbEl.textContent = city.blurb;
+    favBtn.setAttribute("aria-pressed", favorites[id] ? "true" : "false");
+    favBtn.textContent = favorites[id] ? "★ Saved city" : "Save city";
+    renderChips(document.getElementById("searchInput").value);
+    if (fly) flyToCity(city);
+    applyState();
+  }
+  favBtn.addEventListener("click",function(){
+    if (!state.selected) return;
+    if (favorites[state.selected]) delete favorites[state.selected]; else favorites[state.selected]=true;
+    try{ localStorage.setItem("mh3d-favs", JSON.stringify(favorites)); }catch(e){}
+    selectCity(state.selected,false);
+  });
+
+  document.querySelectorAll("[data-mode]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      state.mode = btn.getAttribute("data-mode");
+      document.querySelectorAll("[data-mode]").forEach(function(b){ b.setAttribute("aria-pressed", b===btn ? "true":"false"); });
+      applyState();
+    });
+  });
+  document.querySelectorAll("[data-layer]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var key = btn.getAttribute("data-layer");
+      state[key] = !state[key];
+      btn.setAttribute("aria-pressed", state[key] ? "true":"false");
+      applyState();
+    });
+  });
+  document.getElementById("wholeBtn").addEventListener("click",function(){
+    state.selected = null;
+    nameEl.textContent = "Maharashtra";
+    metaEl.textContent = "Whole state view";
+    blurbEl.textContent = "Pick a city chip or search to fly there in 3D.";
+    favBtn.setAttribute("aria-pressed","false"); favBtn.textContent="Save city";
+    renderChips(document.getElementById("searchInput").value);
+    fitWholeState(900);
+    applyState();
+  });
+  var searchInput = document.getElementById("searchInput");
+  searchInput.addEventListener("input",function(){ renderChips(searchInput.value); });
+  document.getElementById("searchForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    var q = searchInput.value.trim().toLowerCase();
+    var found = null;
+    MH_CITIES.forEach(function(c){ if (!found && (c.name.toLowerCase().indexOf(q)>=0 || c.region.toLowerCase().indexOf(q)>=0)) found=c; });
+    if (found) selectCity(found.id,true);
+  });
+
+  renderChips("");
+  selectCity("mumbai",false);
+  state.selected = null;
+  nameEl.textContent = "Maharashtra"; metaEl.textContent = "Whole state view"; blurbEl.textContent = "Pick a city chip or search to fly there in 3D.";
+  favBtn.setAttribute("aria-pressed","false"); favBtn.textContent = "Save city";
+  renderChips("");
+
+  try{
+    map = new maplibregl.Map({
+      container: mapEl,
+      style: {
+        version: 8,
+        sources: {
+          basemap: {type:"raster", tiles: BASEMAPS.day, tileSize:256, attribution:"© OpenStreetMap contributors © CARTO"},
+          dem: {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:15, attribution:"Terrain: Mapzen terrarium"}
+        },
+        layers: [
+          {id:"bg",type:"background",paint:{"background-color":"#dcebf3"}},
+          {id:"basemap",type:"raster",source:"basemap"},
+          {id:"hillshade",type:"hillshade",source:"dem",paint:{"hillshade-shadow-color":"#473b2a","hillshade-highlight-color":"#ffffff","hillshade-accent-color":"#8a7a5f","hillshade-exaggeration":0.35}}
+        ]
+      },
+      center:[76.85,19.15], zoom:6.1, pitch:48, bearing:-14, minZoom:5, maxZoom:16, hash:true
+    });
+  }catch(err){
+    loadingEl.style.display="none";
+    fallbackEl.style.display="block";
+    fallbackEl.textContent = "The 3D map could not start in this browser. Please try a current Chrome, Edge, Firefox or Safari.";
+    return;
+  }
+  map.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "bottom-right");
+  map.on("load",function(){
+    state.mapReady = true;
+    window.clearTimeout(fallbackTimer);
+    try{ setupLayers(); }catch(e){ fallbackEl.style.display="block"; }
+    loadingEl.style.display = "none";
+    fitWholeState(0);
+    applyState();
+  });
+  map.on("error",function(){ /* tile errors surface via fallback timer if map never loads */ });
+})();
+</script>
+</body>
+</html>
