@@ -97,7 +97,7 @@ function mhBuildBuildings(cities){
       const distNorm = Math.sqrt(Math.pow(dx/p.radius,2) + Math.pow(dy/(p.radius*0.82),2));
       if (distNorm > 1.12) continue;
       const falloff = Math.exp(-distNorm*distNorm*2.1);
-      const height = Math.max(6, Math.round(p.maxHeight*(0.14+0.86*falloff)*(0.45+rand()*0.75)));
+      const height = Math.max(18, Math.round(p.maxHeight*3*(0.14+0.86*falloff)*(0.45+rand()*0.75)));
       const half = p.half*(0.7+rand()*0.8);
       const lng = city.lng+dx, lat = city.lat+dy;
       const ring = [[lng-half,lat-half*0.78],[lng+half,lat-half*0.78],[lng+half,lat+half*0.78],[lng-half,lat+half*0.78],[lng-half,lat-half*0.78]];
