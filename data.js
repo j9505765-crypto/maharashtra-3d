@@ -109,9 +109,9 @@ function mhBuildBuildings(cities){
 }
 const MH_CLUSTER_PARAMS = {
   metro:{half:0.15,main:68000,sats:[46000,56000,38000]},
-  major:{half:0.115,main:48000,sats:[32000,40000,26000]},
-  regional:{half:0.09,main:32000,sats:[21000,26000,17000]},
-  town:{half:0.068,main:21000,sats:[14000,17000,11000]}
+  major:{half:0.115,main:54000,sats:[36000,45000,29000]},
+  regional:{half:0.09,main:46000,sats:[30000,37000,24000]},
+  town:{half:0.068,main:30000,sats:[20000,24000,16000]}
 };
 function mhCityClusters(cities){
   const features = [];
