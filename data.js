@@ -108,10 +108,10 @@ function mhBuildBuildings(cities){
   return {type:'FeatureCollection',features:features};
 }
 const MH_CLUSTER_PARAMS = {
-  metro:{half:0.105,main:27000,sats:[17000,21000,13500]},
-  major:{half:0.082,main:19000,sats:[12500,15500,10000]},
-  regional:{half:0.064,main:13000,sats:[8500,10500,7000]},
-  town:{half:0.046,main:8500,sats:[5500,7000,4600]}
+  metro:{half:0.15,main:68000,sats:[46000,56000,38000]},
+  major:{half:0.115,main:48000,sats:[32000,40000,26000]},
+  regional:{half:0.09,main:32000,sats:[21000,26000,17000]},
+  town:{half:0.068,main:21000,sats:[14000,17000,11000]}
 };
 function mhCityClusters(cities){
   const features = [];
@@ -121,8 +121,8 @@ function mhCityClusters(cities){
     const blocks = [{dx:0,dy:0,half:p.half,height:p.main}];
     for (let i=0;i<p.sats.length;i++){
       blocks.push({
-        dx: ((rand()+rand())-1)*p.half*1.9,
-        dy: ((rand()+rand())-1)*p.half*1.5,
+        dx: ((rand()+rand())-1)*p.half*1.35,
+        dy: ((rand()+rand())-1)*p.half*1.1,
         half: p.half*(0.55+rand()*0.35),
         height: p.sats[i]
       });
