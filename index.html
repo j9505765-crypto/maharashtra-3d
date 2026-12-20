@@ -95,7 +95,7 @@
   </div>
 </div>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="data.js?v=3d4"></script>
+<script src="data.js?v=3d5"></script>
 <script>
 (function(){
   "use strict";
@@ -122,7 +122,7 @@
       ]
     };
   }
-  var BUILDING_DAY = ["interpolate",["linear"],["get","height"],0,"#e9dfd2",55,"#cbb79f",120,"#93a9bd",200,"#5d82a9"];
+  var BUILDING_DAY = ["interpolate",["linear"],["get","height"],0,"#ffe3b3",55,"#ffb454",120,"#ff8c1a",200,"#e85d04"];
   var CITY_CLUSTER_COLOR = ["match",["get","tier"],"metro","#ff8c1a","major","#ff6a00","regional","#ff7d1f","#ffb03a"];
   var state = { mode:"day", buildings:true, terrain:true, rivers:true, roads:true, selected:null, mapReady:false };
   var favorites = {};
@@ -161,7 +161,7 @@
     map.addSource("cityclusters",{type:"geojson",data:mhCityClusters(MH_CITIES)});
     map.addLayer({id:"cityclusters3d",type:"fill-extrusion",source:"cityclusters",maxzoom:8.6,paint:{"fill-extrusion-color":CITY_CLUSTER_COLOR,"fill-extrusion-height":["get","height"],"fill-extrusion-base":0,"fill-extrusion-opacity":["interpolate",["linear"],["zoom"],7.2,0.97,8.2,0],"fill-extrusion-vertical-gradient":true}});
     map.addSource("buildings",{type:"geojson",data:mhBuildBuildings(MH_CITIES)});
-    map.addLayer({id:"buildings3d",type:"fill-extrusion",source:"buildings",paint:{"fill-extrusion-color":BUILDING_DAY,"fill-extrusion-height":["*",["get","height"],["interpolate",["linear"],["zoom"],5,16,8,6,11,2.5,14,1.2,16,1]],"fill-extrusion-base":0,"fill-extrusion-opacity":0.94,"fill-extrusion-vertical-gradient":true}});
+    map.addLayer({id:"buildings3d",type:"fill-extrusion",source:"buildings",paint:{"fill-extrusion-color":BUILDING_DAY,"fill-extrusion-height":["*",["get","height"],["interpolate",["linear"],["zoom"],5,16,8,7,10,4,12,2.5,14,1.4,16,1]],"fill-extrusion-base":0,"fill-extrusion-opacity":0.94,"fill-extrusion-vertical-gradient":true}});
     map.addSource("cities",{type:"geojson",data:cityFeatures()});
     map.addLayer({id:"cities-circle",type:"circle",source:"cities",paint:{"circle-radius":["interpolate",["linear"],["zoom"],5,6,10,6,13,8],"circle-color":["match",["get","selected"],1,"#ffcc33","#ffffff"],"circle-stroke-color":"#12303f","circle-stroke-width":1.6}});
     map.addLayer({id:"cities-label",type:"symbol",source:"cities",layout:{"text-field":["get","name"],"text-size":["interpolate",["linear"],["zoom"],5,13,9,13,12,15],"text-offset":[0,1.15],"text-anchor":"top","text-allow-overlap":false},paint:{"text-color":"#12303f","text-halo-color":"rgba(255,255,255,0.85)","text-halo-width":2}});
