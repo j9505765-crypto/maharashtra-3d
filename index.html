@@ -86,7 +86,7 @@
     <h2>Cities</h2>
     <div id="chips" role="group" aria-label="Fly to a city"></div>
     <p class="qualifier">Approximate boundary · schematic rivers and roads · estimated building blocks, exaggerated for state scale. Cinematic 3D state map, not photoreal or surveyed-accurate.</p>
-    <p class="credit">Basemap © OpenStreetMap contributors © CARTO. Terrain: Mapzen terrarium tiles (AWS). Map: MapLibre GL.</p>
+    <p class="credit">Basemap © OpenStreetMap contributors · OpenFreeMap. Terrain: Mapzen terrarium tiles (AWS). Map: MapLibre GL.</p>
   </aside>
   <div id="mapwrap">
     <div id="map" aria-label="3D map of Maharashtra"></div>
@@ -99,10 +99,10 @@
 <script>
 (function(){
   "use strict";
-  var BASEMAPS = {
-    day:   ["https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png","https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png","https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png","https://d.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png"],
-    dusk:  ["https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png","https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png","https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png","https://d.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"],
-    night: ["https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png","https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png","https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png","https://d.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"]
+  var STYLE_URLS = {
+    day: "https://openfreemap.org/styles/liberty",
+    dusk: "https://openfreemap.org/styles/positron",
+    night: "https://openfreemap.org/styles/dark"
   };
   var BUILDING_DAY = ["interpolate",["linear"],["get","height"],0,"#e9dfd2",55,"#cbb79f",120,"#93a9bd",200,"#5d82a9"];
   var state = { mode:"day", buildings:true, terrain:true, rivers:true, roads:true, selected:null, mapReady:false };
@@ -127,6 +127,11 @@
   }
 
   function setupLayers(){
+    map.addSource("dem",{type:"raster-dem",tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],encoding:"terrarium",tileSize:256,maxzoom:15,attribution:"Terrain: Mapzen terrarium"});
+    var firstSymbol = null;
+    try{ var slayers = map.getStyle().layers || []; for (var li=0; li<slayers.length; li++){ if (slayers[li].type==="symbol"){ firstSymbol = slayers[li].id; break; } } }catch(e){}
+    var hill = {id:"hillshade",type:"hillshade",source:"dem",paint:{"hillshade-shadow-color":"#473b2a","hillshade-highlight-color":"#ffffff","hillshade-accent-color":"#8a7a5f","hillshade-exaggeration":0.35}};
+    if (firstSymbol) map.addLayer(hill, firstSymbol); else map.addLayer(hill);
     map.addSource("mh-boundary",{type:"geojson",data:{type:"FeatureCollection",features:[{type:"Feature",id:"maharashtra",geometry:{type:"Polygon",coordinates:[MH_BOUNDARY]},properties:{id:"maharashtra",name:"Maharashtra"}}]}});
     map.addLayer({id:"boundary-fill",type:"fill",source:"mh-boundary",paint:{"fill-color":"#7fb3d5","fill-opacity":0.08}});
     map.addSource("ghats",{type:"geojson",data:mhLineFeatures(MH_GHATS)});
@@ -166,9 +171,6 @@
     setVisible("ghats-line",state.terrain);
     try{ map.setTerrain(state.terrain ? {source:"dem",exaggeration:1.35} : null); }catch(e){}
     try{
-      var src = map.getSource("basemap");
-      if (src && src.setTiles) src.setTiles(BASEMAPS[state.mode]);
-      map.setPaintProperty("bg","background-color", state.mode==="night" ? "#0b141c" : state.mode==="dusk" ? "#e8d9c4" : "#dcebf3");
       if (map.getLayer("buildings3d")){
         if (state.mode==="night"){ map.setPaintProperty("buildings3d","fill-extrusion-color","#ffcf8a"); map.setPaintProperty("buildings3d","fill-extrusion-opacity",0.96); }
         else if (state.mode==="dusk"){ map.setPaintProperty("buildings3d","fill-extrusion-color","#e8b48a"); map.setPaintProperty("buildings3d","fill-extrusion-opacity",0.94); }
@@ -181,6 +183,14 @@
     try{ var cs = map.getSource("cities"); if (cs) cs.setData(cityFeatures()); }catch(e){}
   }
 
+  function switchStyle(){
+    if (!map || !state.mapReady) { applyState(); return; }
+    map.setStyle(STYLE_URLS[state.mode]);
+    map.once("style.load", function(){
+      try{ setupLayers(); }catch(e){}
+      applyState();
+    });
+  }
   function fitWholeState(duration){
     if (!map) return;
     try{ map.fitBounds([[72.45,15.35],[81.05,22.35]],{padding:24,maxZoom:7,bearing:-14,pitch:48,duration:duration||0}); }catch(e){}
@@ -236,7 +246,7 @@
     btn.addEventListener("click",function(){
       state.mode = btn.getAttribute("data-mode");
       document.querySelectorAll("[data-mode]").forEach(function(b){ b.setAttribute("aria-pressed", b===btn ? "true":"false"); });
-      applyState();
+      switchStyle();
     });
   });
   document.querySelectorAll("[data-layer]").forEach(function(btn){
@@ -277,18 +287,7 @@
   try{
     map = new maplibregl.Map({
       container: mapEl,
-      style: {
-        version: 8,
-        sources: {
-          basemap: {type:"raster", tiles: BASEMAPS.day, tileSize:256, attribution:"© OpenStreetMap contributors © CARTO"},
-          dem: {type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding:"terrarium", tileSize:256, maxzoom:15, attribution:"Terrain: Mapzen terrarium"}
-        },
-        layers: [
-          {id:"bg",type:"background",paint:{"background-color":"#dcebf3"}},
-          {id:"basemap",type:"raster",source:"basemap"},
-          {id:"hillshade",type:"hillshade",source:"dem",paint:{"hillshade-shadow-color":"#473b2a","hillshade-highlight-color":"#ffffff","hillshade-accent-color":"#8a7a5f","hillshade-exaggeration":0.35}}
-        ]
-      },
+      style: STYLE_URLS.day,
       center:[76.85,19.15], zoom:6.1, pitch:48, bearing:-14, minZoom:5, maxZoom:16, hash:true
     });
   }catch(err){
