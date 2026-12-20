@@ -107,6 +107,35 @@ function mhBuildBuildings(cities){
   }
   return {type:'FeatureCollection',features:features};
 }
+const MH_CLUSTER_PARAMS = {
+  metro:{half:0.105,main:27000,sats:[17000,21000,13500]},
+  major:{half:0.082,main:19000,sats:[12500,15500,10000]},
+  regional:{half:0.064,main:13000,sats:[8500,10500,7000]},
+  town:{half:0.046,main:8500,sats:[5500,7000,4600]}
+};
+function mhCityClusters(cities){
+  const features = [];
+  for (const city of cities){
+    const p = MH_CLUSTER_PARAMS[city.tier] || MH_CLUSTER_PARAMS.town;
+    const rand = mhSeededRandom(mhHash(city.id + "-clusters"));
+    const blocks = [{dx:0,dy:0,half:p.half,height:p.main}];
+    for (let i=0;i<p.sats.length;i++){
+      blocks.push({
+        dx: ((rand()+rand())-1)*p.half*1.9,
+        dy: ((rand()+rand())-1)*p.half*1.5,
+        half: p.half*(0.55+rand()*0.35),
+        height: p.sats[i]
+      });
+    }
+    blocks.forEach(function(b,bi){
+      const lng = city.lng + b.dx, lat = city.lat + b.dy;
+      const hh = b.half, hv = b.half*0.8;
+      const ring = [[lng-hh,lat-hv],[lng+hh,lat-hv],[lng+hh,lat+hv],[lng-hh,lat+hv],[lng-hh,lat-hv]];
+      features.push({type:'Feature',geometry:{type:'Polygon',coordinates:[ring]},properties:{id:city.id+'-cluster-'+bi,height:b.height,city:city.id,tier:city.tier}});
+    });
+  }
+  return {type:'FeatureCollection',features:features};
+}
 function mhLineFeatures(lines){
   return {type:'FeatureCollection',features:lines.map(function(l){return {type:'Feature',geometry:{type:'LineString',coordinates:l.coords},properties:{name:l.name}};})};
 }
